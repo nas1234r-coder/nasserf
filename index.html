@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>لعبة الحروف الناطقة 🔊</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Amiri:wght@700&display=swap');
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            font-family: 'Amiri', serif;
+            background-color: #e8f5e9;
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overscroll-behavior: none;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100dvh;
+            padding: env(safe-area-inset-top, 8px) env(safe-area-inset-right, 8px) env(safe-area-inset-bottom, 8px) env(safe-area-inset-left, 8px);
+            overflow-x: hidden;
+            overflow-y: auto;
+        }
+
+        h1 {
+            color: #1a237e;
+            font-size: clamp(1.4rem, 4.5vw, 2.8rem);
+            margin: 8px 0;
+            text-align: center;
+        }
+
+        .clouds-container {
+            display: flex;
+            gap: clamp(8px, 2vw, 20px);
+            margin-bottom: 12px;
+            padding: clamp(6px, 1.5vw, 10px) clamp(10px, 3vw, 25px);
+            background: rgba(255,255,255,0.5);
+            border-radius: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        .cloud {
+            width: clamp(64px, 16vw, 110px);
+            height: clamp(50px, 12vw, 80px);
+            background: #ffffff;
+            border: 4px solid #1a237e;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: clamp(1.8rem, 6vw, 3.5rem);
+            font-weight: bold;
+            color: #d32f2f;
+            cursor: grab;
+            box-shadow: 0 5px 0px #1a237e;
+            touch-action: none;
+            user-select: none;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .cloud.dragging {
+            opacity: 0.4;
+        }
+
+        .cloud.invisible {
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .game-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: clamp(8px, 1.5vw, 15px);
+            justify-content: center;
+            width: 100%;
+            max-width: 1200px;
+            flex: 1;
+            align-items: flex-start;
+        }
+
+        .card {
+            background: #ffffff;
+            border-radius: 20px;
+            padding: clamp(8px, 1.5vw, 15px);
+            text-align: center;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+            border: 3px solid #fff;
+            min-width: 0;
+        }
+
+        .card img {
+            width: 100%;
+            height: clamp(70px, 16vw, 160px);
+            object-fit: contain;
+            margin-bottom: 8px;
+        }
+
+        .word {
+            font-size: clamp(1.8rem, 6vw, 4.5rem);
+            color: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            direction: rtl;
+            line-height: 1;
+            flex-wrap: nowrap;
+        }
+
+        .drop-zone {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: clamp(40px, 10vw, 70px);
+            height: clamp(50px, 13vw, 90px);
+            border: 3px dashed #bbb;
+            background: #fafafa;
+            border-radius: 12px;
+            margin: 0 clamp(2px, 0.6vw, 5px);
+            flex-shrink: 0;
+        }
+
+        .drop-zone.drag-over {
+            border-color: #1a237e;
+            background: #e3f2fd;
+        }
+
+        .drop-zone.correct {
+            border: none;
+            background: transparent;
+            color: #d32f2f;
+            width: auto;
+            min-width: 0;
+            margin: 0 -5px;
+        }
+
+        .word-bahr .drop-zone.correct { margin-left: -8px; margin-right: 3px; }
+
+        .win-message {
+            display: none;
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: clamp(20px, 5vw, 40px);
+            border-radius: 30px;
+            border: 10px solid #ffeb3b;
+            text-align: center;
+            z-index: 1000;
+            width: min(90vw, 420px);
+        }
+
+        .win-message .emoji { font-size: clamp(2.5rem, 8vw, 4rem); }
+        .win-message h2 { font-size: clamp(1.6rem, 6vw, 3rem); color: #1a237e; }
+        .win-message button {
+            font-size: clamp(1.2rem, 4vw, 2rem);
+            padding: 10px 30px;
+            cursor: pointer;
+            background: #ffeb3b;
+            border-radius: 20px;
+            border: none;
+        }
+
+        /* ===== شاشات الموبايل الطولية ===== */
+        @media (max-width: 700px) {
+            .game-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 10px;
+            }
+            h1 { font-size: clamp(1.2rem, 5vw, 1.8rem); margin: 6px 0; }
+        }
+
+        /* شاشات صغيرة جداً */
+        @media (max-width: 380px) {
+            .game-grid {
+                grid-template-columns: 1fr;
+            }
+            .card img { height: 120px; }
+        }
+
+        /* الوضع الأفقي على الموبايل */
+        @media (max-height: 480px) and (orientation: landscape) {
+            h1 { font-size: 1.1rem; margin: 4px 0; }
+            .clouds-container { margin-bottom: 6px; padding: 4px 10px; }
+            .cloud { height: 44px; width: 64px; font-size: 1.5rem; }
+            .game-grid { grid-template-columns: repeat(4, 1fr); }
+            .card { padding: 6px; }
+            .card img { height: 50px; margin-bottom: 4px; }
+            .word { font-size: 1.6rem; }
+            .drop-zone { height: 40px; min-width: 36px; }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>لعبة مواضع حرف الباء 🔊</h1>
+
+    <div class="clouds-container">
+        <div class="cloud" id="ba_fat">بَـ</div>
+        <div class="cloud" id="ba_long">ـبَا</div>
+        <div class="cloud" id="bo_tan">ـبٌ</div>
+        <div class="cloud" id="bu_long">ـبُو</div>
+    </div>
+
+    <div class="game-grid">
+        <div class="card">
+            <img src="bahr.png" alt="بحر">
+            <div class="word word-bahr"><div class="drop-zone" data-expected="ba_fat"></div><span>حْرٌ</span></div>
+        </div>
+
+        <div class="card">
+            <img src="enab.png" alt="عنب">
+            <div class="word"><span>عِـنَـ</span><div class="drop-zone" data-expected="bo_tan"></div></div>
+        </div>
+
+        <div class="card">
+            <img src="jibal.png" alt="جبال">
+            <div class="word"><span>جِـ</span><div class="drop-zone" data-expected="ba_long"></div><span>لٌ</span></div>
+        </div>
+
+        <div class="card">
+            <img src="ankabout.png" alt="عنكبوت">
+            <div class="word"><span>عَـنْـكَـ</span><div class="drop-zone" data-expected="bu_long"></div><span>تٌ</span></div>
+        </div>
+    </div>
+
+    <div id="win" class="win-message">
+        <div class="emoji">🥳 🏆</div>
+        <h2>بطل متميز!</h2>
+        <button onclick="location.reload()">العب مجدداً 🔄</button>
+    </div>
+
+    <!-- استدعاء ملفات الصوت الخارجية -->
+    <audio id="snd-correct" src="correct.mp3"></audio>
+    <audio id="snd-wrong" src="wrong.mp3"></audio>
+    <audio id="snd-win" src="win.mp3"></audio>
+
+    <script>
+        function playExternalSound(id) {
+            const sound = document.getElementById(id);
+            if (sound) {
+                sound.currentTime = 0;
+                sound.play().catch(() => {});
+            }
+        }
+
+        const clouds = document.querySelectorAll('.cloud');
+        const zones = document.querySelectorAll('.drop-zone');
+
+        let draggedId = null;          // id الغيمة المسحوبة حالياً
+        let draggedEl = null;          // العنصر نفسه (للسحب اللمسي)
+        let ghostEl = null;            // نسخة "شبح" تتبع إصبع المستخدم
+        let currentDropTarget = null;  // المنطقة التي يحوم فوقها الإصبع الآن
+
+        function handleDrop(zone, id) {
+            if (!zone || zone.classList.contains('correct')) return;
+
+            if (id === zone.dataset.expected) {
+                playExternalSound('snd-correct');
+                zone.textContent = document.getElementById(id).textContent;
+                zone.classList.add('correct');
+                document.getElementById(id).classList.add('invisible');
+
+                if (document.querySelectorAll('.correct').length === 4) {
+                    setTimeout(() => {
+                        playExternalSound('snd-win');
+                        document.getElementById('win').style.display = 'block';
+                    }, 500);
+                }
+            } else {
+                playExternalSound('snd-wrong');
+                zone.classList.remove('drag-over');
+                zone.style.borderColor = '#d32f2f';
+                setTimeout(() => { zone.style.borderColor = ''; }, 400);
+            }
+        }
+
+        /* ===== دعم السحب التقليدي (سطح المكتب) ===== */
+        clouds.forEach(c => {
+            c.setAttribute('draggable', 'true');
+            c.addEventListener('dragstart', (e) => {
+                e.dataTransfer.setData('text', e.target.id);
+            });
+        });
+
+        zones.forEach(z => {
+            z.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                if (!z.classList.contains('correct')) z.classList.add('drag-over');
+            });
+            z.addEventListener('dragleave', () => z.classList.remove('drag-over'));
+            z.addEventListener('drop', (e) => {
+                e.preventDefault();
+                z.classList.remove('drag-over');
+                const id = e.dataTransfer.getData('text');
+                handleDrop(z, id);
+            });
+        });
+
+        /* ===== دعم اللمس (الموبايل والتابلت) ===== */
+        function getZoneAtPoint(x, y) {
+            const prevPointerEvents = ghostEl ? ghostEl.style.pointerEvents : null;
+            if (ghostEl) ghostEl.style.pointerEvents = 'none';
+            const el = document.elementFromPoint(x, y);
+            if (ghostEl) ghostEl.style.pointerEvents = prevPointerEvents;
+            if (!el) return null;
+            return el.closest('.drop-zone');
+        }
+
+        clouds.forEach(c => {
+            c.addEventListener('touchstart', (e) => {
+                if (c.classList.contains('invisible')) return;
+                e.preventDefault();
+                draggedId = c.id;
+                draggedEl = c;
+                c.classList.add('dragging');
+
+                const rect = c.getBoundingClientRect();
+                ghostEl = c.cloneNode(true);
+                ghostEl.classList.remove('dragging');
+                ghostEl.style.position = 'fixed';
+                ghostEl.style.left = rect.left + 'px';
+                ghostEl.style.top = rect.top + 'px';
+                ghostEl.style.width = rect.width + 'px';
+                ghostEl.style.height = rect.height + 'px';
+                ghostEl.style.margin = '0';
+                ghostEl.style.zIndex = '2000';
+                ghostEl.style.transform = 'scale(1.15)';
+                ghostEl.style.pointerEvents = 'none';
+                document.body.appendChild(ghostEl);
+
+                moveGhost(e.touches[0].clientX, e.touches[0].clientY, rect.width, rect.height);
+            }, { passive: false });
+        });
+
+        function moveGhost(x, y, w, h) {
+            if (!ghostEl) return;
+            ghostEl.style.left = (x - w / 2) + 'px';
+            ghostEl.style.top = (y - h / 2) + 'px';
+        }
+
+        document.addEventListener('touchmove', (e) => {
+            if (!draggedEl || !ghostEl) return;
+            e.preventDefault();
+            const touch = e.touches[0];
+            const rect = ghostEl.getBoundingClientRect();
+            moveGhost(touch.clientX, touch.clientY, rect.width, rect.height);
+
+            const zone = getZoneAtPoint(touch.clientX, touch.clientY);
+            if (currentDropTarget && currentDropTarget !== zone) {
+                currentDropTarget.classList.remove('drag-over');
+            }
+            if (zone && !zone.classList.contains('correct')) {
+                zone.classList.add('drag-over');
+                currentDropTarget = zone;
+            } else {
+                currentDropTarget = null;
+            }
+        }, { passive: false });
+
+        document.addEventListener('touchend', (e) => {
+            if (!draggedEl) return;
+
+            const touch = e.changedTouches[0];
+            const zone = getZoneAtPoint(touch.clientX, touch.clientY);
+
+            if (currentDropTarget) currentDropTarget.classList.remove('drag-over');
+
+            if (zone) {
+                handleDrop(zone, draggedId);
+            }
+
+            draggedEl.classList.remove('dragging');
+            if (ghostEl) ghostEl.remove();
+            ghostEl = null;
+            draggedEl = null;
+            draggedId = null;
+            currentDropTarget = null;
+        });
+
+        document.addEventListener('touchcancel', () => {
+            if (draggedEl) draggedEl.classList.remove('dragging');
+            if (ghostEl) ghostEl.remove();
+            ghostEl = null;
+            draggedEl = null;
+            draggedId = null;
+            currentDropTarget = null;
+        });
+    </script>
+</body>
+</html>
